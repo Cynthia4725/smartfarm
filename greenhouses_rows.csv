@@ -1,0 +1,14 @@
+GreenhouseID,GreenhouseName,PlantType,AreaSize,Status
+1,Greenhouse A,Lettuce,20.00,กำลังใช้งาน
+2,greenhouse2,lecture,30.00,กำลังใช้งาน
+3,greenhouse 3,ผักกาด,20.00,ไม่ได้ใช้งาน
+4,greenhouse 3,ผักกาด,20.00,ไม่ได้ใช้งาน
+5,greenhouse 4,ผักตบชวา,50.00,กำลังใช้งาน
+6,greenhouse8,carrot,60.00,กำลังใช้งาน
+7,greenhouse8,carrot,60.00,กำลังใช้งาน
+8,greenhouse8,carrot,60.00,กำลังใช้งาน
+9,greenhouse8,carrot,60.00,กำลังใช้งาน
+10,greenhouse8,carrot,60.00,กำลังใช้งาน
+12,greenhouse8,carrot,60.00,กำลังใช้งาน
+13,greenhouse8,carrot,60.00,กำลังใช้งาน
+19,โรงเรียนที่ 6,letture,70.00,กำลังใช้งาน
