@@ -1,0 +1,4 @@
+DeviceID,GreenhouseID,DeviceName,DeviceType,GPIOPin,InstallDate
+3,1,DHT22 Sensor,Sensor,4,2026-12-02
+8,1,Water Pump,Actuator,5,2026-12-02
+10,1,dat 11,Sensor,6,2026-12-02

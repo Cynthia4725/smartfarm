@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IoT Smart Farm Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--bg:#f3f7f2;--card:#fff;--ink:#17251c;--muted:#68776d;--green:#168447;--green2:#e5f6eb;--line:#dce8de;--red:#c43d3d;--shadow:0 8px 28px #173d2510}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+    header{background:linear-gradient(120deg,#0d6537,#21a35b);color:white;padding:26px max(20px,calc((100% - 1180px)/2));}
+    header .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    h1{margin:0;font-size:clamp(24px,4vw,34px)}header p{margin:7px 0 0;color:#e1f5e8}
+    .status{font-size:13px;background:#ffffff20;border:1px solid #ffffff55;padding:8px 12px;border-radius:30px}
+    main{max-width:1180px;margin:24px auto;padding:0 18px 48px}
+    .notice{padding:12px 15px;background:#fff8df;border:1px solid #f1dfa0;border-radius:12px;color:#725c16;margin-bottom:18px;font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:18px;box-shadow:var(--shadow);min-width:0}
+    .span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-6{grid-column:span 6}.span-4{grid-column:span 4}
+    h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:0 0 10px;color:#345541}
+    .muted{color:var(--muted);font-size:13px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+    .metric{background:#f7fbf7;border:1px solid var(--line);border-radius:13px;padding:14px}.metric strong{display:block;font-size:25px;margin-top:4px}
+    label{display:block;font-size:13px;color:#4f6255;margin:10px 0 5px}input,select{width:100%;padding:10px 11px;border:1px solid #cbd9ce;border-radius:9px;background:white;color:var(--ink);font:inherit}
+    input[type=range]{padding:0;accent-color:var(--green)}input[type=checkbox]{width:auto}
+    .formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.full{grid-column:1/-1}
+    button{border:0;border-radius:9px;background:var(--green);color:white;padding:10px 14px;font:600 14px inherit;cursor:pointer;margin-top:12px}
+    button.secondary{background:#e9f3ec;color:#1c6c3e;border:1px solid #cce4d2}button.danger{background:#fff0f0;color:var(--red);border:1px solid #f2cccc}
+    button:disabled{opacity:.55;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap}
+    .range-row{display:grid;grid-template-columns:1fr 52px;gap:12px;align-items:center}.range-row output{text-align:right;font-weight:700}
+    .tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:#577060;background:#f7faf7}
+    .pill{display:inline-block;border-radius:30px;padding:4px 8px;background:var(--green2);color:#176b3c;font-size:12px}.pill.off{background:#f0f1f0;color:#69736b}
+    .empty{padding:18px;text-align:center;color:var(--muted);font-size:13px}.loglist{max-height:320px;overflow:auto}
+    .log{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}.log:last-child{border:0}
+    #toast{position:fixed;right:18px;bottom:18px;max-width:min(420px,calc(100% - 36px));padding:12px 16px;border-radius:11px;background:#183c28;color:white;box-shadow:var(--shadow);display:none;z-index:10}
+    @media(max-width:800px){.span-8,.span-6,.span-4{grid-column:span 12}.metrics{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:480px){.formgrid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body>
+<header><div class="top"><div><h1>🌱 IoT Smart Farm</h1><p>Virtual ESP32 Dashboard · Supabase Cloud</p></div><div class="status" id="connection">● ยังไม่เชื่อมต่อ</div></div></header>
+<main>
+  <div class="notice"><b>ก่อนเริ่มใช้งาน:</b> ใส่ Project URL และ anon public key จาก Supabase ในส่วนตั้งค่าด้านล่าง แล้วกด “เชื่อมต่อ Supabase” (ห้ามใส่ service_role key ในเว็บไซต์)</div>
+  <section class="grid">
+    <div class="card span-12">
+      <h2>⚙️ ตั้งค่าการเชื่อมต่อ</h2>
+      <div class="formgrid">
+        <div><label for="supabaseUrl">Supabase Project URL</label><input id="supabaseUrl" placeholder="https://xxxx.supabase.co"></div>
+        <div><label for="supabaseKey">anon public key</label><input id="supabaseKey" placeholder="eyJ..." autocomplete="off"></div>
+      </div>
+      <div class="actions"><button id="connectBtn">เชื่อมต่อ Supabase</button><button class="secondary" id="reloadBtn" disabled>โหลดข้อมูลใหม่</button></div>
+      <p class="muted">ค่าที่กรอกจะอยู่ในหน้านี้เท่านั้น ไม่ได้บันทึกลงฐานข้อมูลหรือส่งไปที่อื่นนอกจาก Supabase Project ของคุณ</p>
+    </div>
+    <div class="card span-12">
+      <h2>📊 ภาพรวมฟาร์ม</h2>
+      <div class="metrics">
+        <div class="metric"><span class="muted">โรงเรือน</span><strong id="countGreenhouses">—</strong></div>
+        <div class="metric"><span class="muted">อุปกรณ์</span><strong id="countDevices">—</strong></div>
+        <div class="metric"><span class="muted">บันทึกเซนเซอร์</span><strong id="countSensors">—</strong></div>
+        <div class="metric"><span class="muted">บันทึกควบคุม</span><strong id="countActuators">—</strong></div>
+      </div>
+    </div>
+    <div class="card span-6">
+      <h2>🏡 จัดการโรงเรือน (Master Data)</h2>
+      <form id="greenhouseForm">
+        <div class="formgrid">
+          <div class="full"><label>ชื่อโรงเรือน</label><input name="GreenhouseName" required maxlength="100" placeholder="เช่น Greenhouse A"></div>
+          <div><label>ชนิดพืช</label><input name="PlantType" required placeholder="เช่น ผักสลัด"></div>
+          <div><label>พื้นที่ (ตร.ม.)</label><input name="AreaSize" type="number" min=".01" step=".01" required value="20"></div>
+          <div class="full"><label>สถานะ</label><select name="Status"><option>กำลังใช้งาน</option><option>ไม่ได้ใช้งาน</option></select></div>
+        </div><button type="submit">+ เพิ่มโรงเรือน</button>
+      </form>
+      <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>ID</th><th>ชื่อ</th><th>พืช</th><th>พื้นที่</th><th>สถานะ</th></tr></thead><tbody id="greenhouseRows"><tr><td colspan="5" class="empty">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+    </div>
+    <div class="card span-6">
+      <h2>🔌 เพิ่มอุปกรณ์ (Devices)</h2>
+      <form id="deviceForm">
+        <div class="formgrid">
+          <div class="full"><label>โรงเรือน</label><select name="GreenhouseID" id="deviceGreenhouse" required><option value="">เลือกโรงเรือน</option></select></div>
+          <div><label>ชื่ออุปกรณ์</label><input name="DeviceName" required placeholder="เช่น DHT22"></div>
+          <div><label>ประเภท</label><select name="DeviceType"><option value="Sensor">Sensor</option><option value="Actuator">Actuator</option></select></div>
+          <div><label>GPIO Pin</label><input name="GPIOPin" type="number" min="0" max="99" required value="4"></div>
+          <div><label>วันที่ติดตั้ง</label><input name="InstallDate" type="date" required id="installDate"></div>
+        </div><button type="submit">+ เพิ่มอุปกรณ์</button>
+      </form>
+      <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>ID</th><th>ชื่อ</th><th>ประเภท</th><th>โรงเรือน</th></tr></thead><tbody id="deviceRows"><tr><td colspan="4" class="empty">ยังไม่มีข้อมูล</td></tr></tbody></table></div>
+    </div>
+    <div class="card span-6">
+      <h2>📡 จำลองส่งค่าเซนเซอร์ (Telemetry / INSERT)</h2>
+      <label>อุปกรณ์ Sensor</label><select id="sensorDevice"><option value="">เลือกอุปกรณ์ Sensor</option></select>
+      <label>อุณหภูมิ (°C)</label><div class="range-row"><input id="temperature" type="range" min="0" max="60" value="28" step=".1"><output id="temperatureOut">28</output></div>
+      <label>ความชื้น (%)</label><div class="range-row"><input id="humidity" type="range" min="0" max="100" value="65"><output id="humidityOut">65</output></div>
+      <label>แสง LDR</label><div class="range-row"><input id="light" type="range" min="0" max="4095" value="1800"><output id="lightOut">1800</output></div>
+      <label>ค่า VR</label><div class="range-row"><input id="vr" type="range" min="0" max="4095" value="2048"><output id="vrOut">2048</output></div>
+      <button id="sendSensor" disabled>ส่งค่าเซนเซอร์ → sensor_logs</button>
+    </div>
+    <div class="card span-6">
+      <h2>💡 ควบคุมอุปกรณ์ (Control & Monitoring)</h2>
+      <label>อุปกรณ์ Actuator</label><select id="actuatorDevice"><option value="">เลือกอุปกรณ์ Actuator</option></select>
+      <label>ความสว่างไฟ LED (PWM 0–255)</label><div class="range-row"><input id="pwm" type="range" min="0" max="255" value="180"><output id="pwmOut">180</output></div>
+      <label>โหมดควบคุม</label><select id="controlMode"><option value="MANUAL">MANUAL</option><option value="AUTO">AUTO</option></select>
+      <div class="actions"><button id="turnOn" disabled>เปิด LED (ON)</button><button id="turnOff" class="secondary" disabled>ปิด LED (OFF)</button></div>
+      <p class="muted">การสั่งงานจะบันทึกสถานะและค่า PWM ลง actuator_logs เป็นประวัติจำลอง ไม่ได้ส่งสัญญาณไปยังบอร์ดจริง</p>
+    </div>
+    <div class="card span-6">
+      <h2>🌡️ ประวัติเซนเซอร์ล่าสุด</h2><div class="loglist" id="sensorHistory"><div class="empty">เชื่อมต่อเพื่อโหลดข้อมูล</div></div>
+    </div>
+    <div class="card span-6">
+      <h2>🛠️ ประวัติการสั่งงานล่าสุด</h2><div class="loglist" id="actuatorHistory"><div class="empty">เชื่อมต่อเพื่อโหลดข้อมูล</div></div>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let db = null, greenhouses = [], devices = [];
+  const toast = msg => { const el=$('toast'); el.textContent=msg; el.style.display='block'; clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.style.display='none',4200); };
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const setConnected = yes => { $('connection').textContent=yes?'● เชื่อมต่อแล้ว':'● ยังไม่เชื่อมต่อ'; $('connection').style.background=yes?'#ffffff30':'#ffffff20'; ['reloadBtn','sendSensor','turnOn','turnOff'].forEach(id=>$(id).disabled=!yes); };
+  const requireDb = () => { if(!db) throw new Error('กรุณาเชื่อมต่อ Supabase ก่อน'); };
+  const result = async q => { const {data,error}=await q; if(error) throw error; return data; };
+  const dateText = s => s ? new Date(s).toLocaleString('th-TH') : '-';
+
+  async function refresh(){
+    requireDb();
+    [greenhouses,devices] = await Promise.all([
+      result(db.from('greenhouses').select('*').order('GreenhouseID')),
+      result(db.from('devices').select('*').order('DeviceID'))
+    ]);
+    const [sensors,actuators] = await Promise.all([
+      result(db.from('sensor_logs').select('*',{count:'exact',head:true})),
+      result(db.from('actuator_logs').select('*',{count:'exact',head:true}))
+    ]);
+    $('countGreenhouses').textContent=greenhouses.length; $('countDevices').textContent=devices.length;
+    $('countSensors').textContent=sensors.length ?? 0; $('countActuators').textContent=actuators.length ?? 0;
+    $('greenhouseRows').innerHTML=greenhouses.map(g=>`<tr><td>${g.GreenhouseID}</td><td>${esc(g.GreenhouseName)}</td><td>${esc(g.PlantType)}</td><td>${g.AreaSize}</td><td>${esc(g.Status)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">ยังไม่มีข้อมูล</td></tr>';
+    $('deviceRows').innerHTML=devices.map(d=>`<tr><td>${d.DeviceID}</td><td>${esc(d.DeviceName)}</td><td>${d.DeviceType}</td><td>${esc(greenhouses.find(g=>g.GreenhouseID===d.GreenhouseID)?.GreenhouseName || d.GreenhouseID)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">ยังไม่มีข้อมูล</td></tr>';
+    $('deviceGreenhouse').innerHTML='<option value="">เลือกโรงเรือน</option>'+greenhouses.map(g=>`<option value="${g.GreenhouseID}">${esc(g.GreenhouseName)}</option>`).join('');
+    $('sensorDevice').innerHTML='<option value="">เลือกอุปกรณ์ Sensor</option>'+devices.filter(d=>d.DeviceType==='Sensor').map(d=>`<option value="${d.DeviceID}">${esc(d.DeviceName)} (#${d.DeviceID})</option>`).join('');
+    $('actuatorDevice').innerHTML='<option value="">เลือกอุปกรณ์ Actuator</option>'+devices.filter(d=>d.DeviceType==='Actuator').map(d=>`<option value="${d.DeviceID}">${esc(d.DeviceName)} (#${d.DeviceID})</option>`).join('');
+    await refreshLogs();
+  }
+  async function refreshLogs(){
+    const [s,a]=await Promise.all([
+      result(db.from('sensor_logs').select('*').order('Timestamp',{ascending:false}).limit(8)),
+      result(db.from('actuator_logs').select('*').order('Timestamp',{ascending:false}).limit(8))
+    ]);
+    $('sensorHistory').innerHTML=s.map(x=>`<div class="log"><b>${dateText(x.Timestamp)}</b><br>Device #${x.DeviceID} · ${x.Temperature}°C · ความชื้น ${x.Humidity}% · LDR ${x.LightValue} · VR ${x.VRValue}</div>`).join('')||'<div class="empty">ยังไม่มีประวัติ</div>';
+    $('actuatorHistory').innerHTML=a.map(x=>`<div class="log"><b>${dateText(x.Timestamp)}</b><br>Device #${x.DeviceID} · <span class="pill ${x.Status==='OFF'?'off':''}">${x.Status}</span> · PWM ${x.PWMValue} · ${x.ControlMode}</div>`).join('')||'<div class="empty">ยังไม่มีประวัติ</div>';
+  }
+  $('connectBtn').addEventListener('click',async()=>{
+    try{
+      const url=$('supabaseUrl').value.trim(), key=$('supabaseKey').value.trim();
+      if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||!key) throw new Error('กรุณากรอก Project URL และ anon public key ให้ถูกต้อง');
+      db=window.supabase.createClient(url,key); await refresh(); setConnected(true); toast('เชื่อมต่อ Supabase สำเร็จ');
+    }catch(e){db=null;setConnected(false);toast('เชื่อมต่อไม่สำเร็จ: '+e.message);}
+  });
+  $('reloadBtn').addEventListener('click',()=>refresh().then(()=>toast('โหลดข้อมูลแล้ว')).catch(e=>toast(e.message)));
+  $('greenhouseForm').addEventListener('submit',async e=>{
+    e.preventDefault();try{requireDb();const f=new FormData(e.target);await result(db.from('greenhouses').insert({GreenhouseName:f.get('GreenhouseName').trim(),PlantType:f.get('PlantType').trim(),AreaSize:Number(f.get('AreaSize')),Status:f.get('Status')}));e.target.reset();await refresh();toast('เพิ่มโรงเรือนสำเร็จ (INSERT)');}catch(x){toast(x.message);}
+  });
+  $('deviceForm').addEventListener('submit',async e=>{
+    e.preventDefault();try{requireDb();const f=new FormData(e.target);await result(db.from('devices').insert({GreenhouseID:Number(f.get('GreenhouseID')),DeviceName:f.get('DeviceName').trim(),DeviceType:f.get('DeviceType'),GPIOPin:Number(f.get('GPIOPin')),InstallDate:f.get('InstallDate')}));e.target.reset();$('installDate').value=new Date().toISOString().slice(0,10);await refresh();toast('เพิ่มอุปกรณ์สำเร็จ (INSERT)');}catch(x){toast(x.message);}
+  });
+  $('sendSensor').addEventListener('click',async()=>{
+    try{requireDb();const id=Number($('sensorDevice').value);if(!id)throw new Error('กรุณาเลือกอุปกรณ์ Sensor');await result(db.from('sensor_logs').insert({DeviceID:id,Temperature:Number($('temperature').value),Humidity:Number($('humidity').value),LightValue:Number($('light').value),VRValue:Number($('vr').value)}));await refresh();toast('ส่งค่าเซนเซอร์สำเร็จ (201 Created)');}catch(e){toast(e.message);}
+  });
+  async function actuator(status){
+    try{requireDb();const id=Number($('actuatorDevice').value);if(!id)throw new Error('กรุณาเลือกอุปกรณ์ Actuator');const pwm=status==='OFF'?0:Number($('pwm').value);await result(db.from('actuator_logs').insert({DeviceID:id,Status:status,PWMValue:pwm,ControlMode:$('controlMode').value}));await refresh();toast(`บันทึกคำสั่ง ${status} สำเร็จ (201 Created)`);}catch(e){toast(e.message);}
+  }
+  $('turnOn').addEventListener('click',()=>actuator('ON'));$('turnOff').addEventListener('click',()=>actuator('OFF'));
+  ['temperature','humidity','light','vr','pwm'].forEach(id=>$(id).addEventListener('input',()=>$(id+'Out').textContent=$(id).value));
+  $('installDate').value=new Date().toISOString().slice(0,10);
+  setConnected(false);
+})();
+</script>
+</body>
+</html>
